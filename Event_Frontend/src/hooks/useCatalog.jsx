@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { api } from "../api";
 import categoryArtwork from "../data/categories";
 
@@ -61,6 +62,7 @@ function mapCatalogItem(item, type, categories, serviceCategories) {
 }
 
 export function CatalogProvider({ children }) {
+  const { pathname } = useLocation();
   const [catalog, setCatalog] = useState({
     categories: [],
     serviceCategories: [],
@@ -75,6 +77,10 @@ export function CatalogProvider({ children }) {
 
   useEffect(() => {
     let active = true;
+    if (pathname.startsWith("/admin") || pathname.startsWith("/organizer")) {
+      setLoading(false);
+      return () => { active = false; };
+    }
     setLoading(true);
     Promise.all([
       api.categories("?kind=event&limit=200"),
@@ -98,7 +104,7 @@ export function CatalogProvider({ children }) {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [refreshKey]);
+  }, [pathname, refreshKey]);
 
   return (
     <CatalogContext.Provider value={{ ...catalog, loading, error, refreshCatalog }}>

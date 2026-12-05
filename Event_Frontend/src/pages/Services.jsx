@@ -12,6 +12,9 @@ function Services() {
   const selectedServiceCategory = serviceCategories.find(
     (category) => category.slug === serviceCategory,
   );
+  const selectedEventCategory = categories.find(
+    (category) => category.slug === cat,
+  );
 
   const matches = useMemo(() => {
     const text = q.toLowerCase();
@@ -32,7 +35,6 @@ function Services() {
     const next = new URLSearchParams(params);
     if (value === "all") next.delete("cat");
     else next.set("cat", value);
-    next.delete("serviceCategory");
     setParams(next);
   };
 
@@ -40,7 +42,6 @@ function Services() {
     const next = new URLSearchParams(params);
     if (value === "all") next.delete("serviceCategory");
     else next.set("serviceCategory", value);
-    next.delete("cat");
     setParams(next);
   };
 
@@ -49,8 +50,12 @@ function Services() {
       <h1 className="page-title">
         {q
           ? `Search results for “${q}”`
-          : selectedServiceCategory
-            ? `${selectedServiceCategory.name} services`
+          : selectedEventCategory && selectedServiceCategory
+            ? `${selectedEventCategory.name} ${selectedServiceCategory.name}`
+            : selectedServiceCategory
+              ? `${selectedServiceCategory.name} services`
+              : selectedEventCategory
+                ? `${selectedEventCategory.name} services`
             : "All Services"}
       </h1>
       {loading && <p className="empty-text" role="status">Loading the latest packages and services…</p>}

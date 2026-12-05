@@ -311,9 +311,14 @@ def test_cart_favorites_and_checkout_booking_lifecycle(
     customer_bookings = client.get("/bookings", headers=customer_headers)
     assert customer_bookings.status_code == 200
     assert len(customer_bookings.json()) == 2
+    assert {booking["customer_name"] for booking in customer_bookings.json()} == {
+        "shopper"
+    }
     assert client.get("/bookings", headers=organizer_headers).status_code == 200
     assert client.get("/bookings", headers=organizer_headers).json() == []
     assert client.get("/bookings", headers=admin_headers).status_code == 200
+    admin_bookings = client.get("/bookings", headers=admin_headers).json()
+    assert {booking["customer_name"] for booking in admin_bookings} == {"shopper"}
     assert client.get(
         f"/bookings/{bookings[0]['id']}", headers=other_customer_headers
     ).status_code == 403
@@ -371,6 +376,15 @@ def test_cart_favorites_and_checkout_booking_lifecycle(
     )
     assert assigned.status_code == 200
     assert assigned.json()["organizer_id"] == organizer_id
+    assert assigned.json()["organizer_name"] == "shop-organizer"
+    customer_booking_list = client.get(
+        "/bookings", headers=customer_headers
+    ).json()
+    assigned_booking = next(
+        booking for booking in customer_booking_list
+        if booking["id"] == bookings[1]["id"]
+    )
+    assert assigned_booking["organizer_name"] == "shop-organizer"
     assert [
         booking["id"]
         for booking in client.get(

@@ -358,6 +358,7 @@ def test_customer_event_requires_admin_acceptance_and_assignment(
     )
     assert assigned.status_code == 200
     assert assigned.json()["organizer_id"] == organizer_id
+    assert assigned.json()["organizer_name"] == "event-organizer"
     customer_detail_update = client.put(
         f"/events/{event_id}",
         json={
@@ -368,6 +369,11 @@ def test_customer_event_requires_admin_acceptance_and_assignment(
     )
     assert customer_detail_update.status_code == 200
     assert customer_detail_update.json()["organizer_id"] == organizer_id
+    assert customer_detail_update.json()["organizer_name"] == "event-organizer"
+    customer_events = client.get(
+        "/events", headers=auth_header(customer_token)
+    ).json()
+    assert customer_events[0]["organizer_name"] == "event-organizer"
     assert client.get(
         f"/events/{event_id}", headers=auth_header(organizer_token)
     ).status_code == 200

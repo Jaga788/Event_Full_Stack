@@ -99,7 +99,9 @@ class BookingRead(BaseModel):
 
     id: int
     customer_id: int
+    customer_name: str
     organizer_id: int | None
+    organizer_name: str | None
     event_id: int
     item_type: CatalogItemType
     package_id: int | None

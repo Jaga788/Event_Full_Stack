@@ -93,8 +93,17 @@ function AdminDashboard() {
   const [toast, setToast] = useState(null);
   const [imageUploadStatus, setImageUploadStatus] = useState({});
   const [editingItem, setEditingItem] = useState(null);
+  const [viewingBooking, setViewingBooking] = useState(null);
   const [busy, setBusy] = useState(false);
   const workspaceRef = useRef(null);
+  const viewedCatalogItem = viewingBooking && (
+    viewingBooking.item_type === "package"
+      ? data.packages.find((item) => item.id === viewingBooking.package_id)
+      : data.services.find((item) => item.id === viewingBooking.service_listing_id)
+  );
+  const viewedCategory = viewedCatalogItem
+    ? data.categories.find((category) => category.id === viewedCatalogItem.category_id)
+    : null;
 
   const showSuccessToast = (message) => {
     setToast({ id: Date.now(), message });
@@ -465,8 +474,14 @@ function AdminDashboard() {
               <thead><tr><th>Booking</th><th>Event</th><th>Customer</th><th>Total</th><th>Status</th><th>Organizer</th></tr></thead>
               <tbody>{data.bookings.map((booking) => (
                 <tr key={booking.id}>
-                  <td>#{booking.id}<small>{booking.item_title}</small></td>
-                  <td>#{booking.event_id}</td><td>#{booking.customer_id}</td>
+                  <td>
+                    #{booking.id}<small>{booking.item_title}</small>
+                    <button className="admin-action-button booking-view-button" type="button"
+                      onClick={() => setViewingBooking(booking)}>
+                      View service
+                    </button>
+                  </td>
+                  <td>#{booking.event_id}</td><td>{booking.customer_name}</td>
                   <td>{formatINR(booking.total_price)}</td>
                   <td>
                     {booking.status === "requested" ? (
@@ -751,6 +766,72 @@ function AdminDashboard() {
           onClose={() => setEditingItem(null)}
           onSave={saveEditedItem}
         />
+      )}
+      {viewingBooking && (
+        <div
+          className="booking-detail-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setViewingBooking(null);
+          }}
+        >
+          <section
+            className="booking-detail-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="booking-detail-title"
+          >
+            <div className="booking-detail-header">
+              <div>
+                <p className="eyebrow">BOOKING #{viewingBooking.id}</p>
+                <h2 id="booking-detail-title">{viewingBooking.item_title}</h2>
+              </div>
+              <button
+                className="admin-action-button"
+                type="button"
+                onClick={() => setViewingBooking(null)}
+              >
+                Close
+              </button>
+            </div>
+            {viewedCatalogItem ? (
+              <>
+                {viewedCatalogItem.image_url && (
+                  <img
+                    className="booking-detail-image"
+                    src={viewedCatalogItem.image_url}
+                    alt={viewingBooking.item_title}
+                  />
+                )}
+                <p>{viewedCatalogItem.description || "No description provided."}</p>
+                <dl className="booking-detail-facts">
+                  <div><dt>Type</dt><dd>{viewingBooking.item_type}</dd></div>
+                  <div><dt>Category</dt><dd>{viewedCategory?.name || "—"}</dd></div>
+                  <div>
+                    <dt>Booked</dt>
+                    <dd>{viewingBooking.quantity} × {formatINR(viewingBooking.unit_price)}</dd>
+                  </div>
+                  <div><dt>Booking total</dt><dd>{formatINR(viewingBooking.total_price)}</dd></div>
+                  {viewedCatalogItem.dietary_type && (
+                    <div><dt>Food type</dt><dd>{viewedCatalogItem.dietary_type === "veg" ? "Vegetarian" : "Non-vegetarian"}</dd></div>
+                  )}
+                </dl>
+                {viewingBooking.item_type === "package" && viewedCatalogItem.included_items?.length > 0 && (
+                  <div>
+                    <h3>Included items</h3>
+                    <ul className="booking-detail-includes">
+                      {viewedCatalogItem.included_items.map((item) => <li key={item}>{item}</li>)}
+                    </ul>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="muted">
+                Current listing details are unavailable. This booking was for {viewingBooking.item_title};
+                the saved booking price was {formatINR(viewingBooking.total_price)}.
+              </p>
+            )}
+          </section>
+        </div>
       )}
     </DashboardLayout>
   );

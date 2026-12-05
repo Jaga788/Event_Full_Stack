@@ -10,11 +10,12 @@ from sqlalchemy import (
     Numeric,
     String,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from app.core.commerce import BookingStatus, CatalogItemType
 from app.database import Base
+from app.models.user import User
 
 
 class Booking(Base):
@@ -80,3 +81,17 @@ class Booking(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    customer: Mapped[User] = relationship(
+        foreign_keys=[customer_id], lazy="joined"
+    )
+    organizer: Mapped[User | None] = relationship(
+        foreign_keys=[organizer_id], lazy="joined"
+    )
+
+    @property
+    def customer_name(self) -> str:
+        return self.customer.full_name
+
+    @property
+    def organizer_name(self) -> str | None:
+        return self.organizer.full_name if self.organizer else None

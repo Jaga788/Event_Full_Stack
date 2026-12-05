@@ -16,6 +16,7 @@ function OrganizerDashboard() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [activeConversationEventId, setActiveConversationEventId] = useState(null);
   const sections = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "assigned-work", label: "Assigned work", icon: ClipboardCheck },
@@ -261,10 +262,22 @@ function OrganizerDashboard() {
                   <h2>{event.title}</h2>
                 </div>
               </div>
-              <EventConversation
-                event={event}
-                bookings={bookingsByEvent.get(event.id) || []}
-              />
+              <button
+                className="admin-action-button"
+                type="button"
+                aria-expanded={activeConversationEventId === event.id}
+                onClick={() => setActiveConversationEventId((current) =>
+                  current === event.id ? null : event.id,
+                )}
+              >
+                {activeConversationEventId === event.id ? "Close conversation" : "Open conversation"}
+              </button>
+              {activeConversationEventId === event.id && (
+                <EventConversation
+                  event={event}
+                  bookings={bookingsByEvent.get(event.id) || []}
+                />
+              )}
             </article>
           )) : (
             <section className="admin-panel">

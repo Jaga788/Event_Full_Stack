@@ -45,6 +45,9 @@ class Event(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     customer: Mapped[User] = relationship(foreign_keys=[customer_id], lazy="joined")
+    organizer: Mapped[User | None] = relationship(
+        foreign_keys=[organizer_id], lazy="joined"
+    )
 
     @property
     def customer_name(self) -> str:
@@ -53,3 +56,7 @@ class Event(Base):
     @property
     def customer_email(self) -> str:
         return self.customer.email
+
+    @property
+    def organizer_name(self) -> str | None:
+        return self.organizer.full_name if self.organizer else None

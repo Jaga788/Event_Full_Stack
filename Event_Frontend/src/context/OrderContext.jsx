@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "./AuthContext";
 
@@ -6,6 +7,7 @@ const OrderContext = createContext(null);
 
 export function OrderProvider({ children }) {
   const { user, token } = useAuth();
+  const { pathname } = useLocation();
   const [orders, setOrders] = useState([]);
   const [events, setEvents] = useState([]);
   const [error, setError] = useState("");
@@ -59,6 +61,10 @@ export function OrderProvider({ children }) {
       setLoading(false);
       return undefined;
     }
+    if (pathname !== "/orders" && !pathname.startsWith("/order-success/")) {
+      setLoading(false);
+      return undefined;
+    }
     setOrders([]);
     setEvents([]);
     setError("");
@@ -75,7 +81,7 @@ export function OrderProvider({ children }) {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [token, user]);
+  }, [pathname, token, user]);
 
   const cancelOrder = async (id) => {
     await api.updateBookingStatus(token, id, "cancelled");

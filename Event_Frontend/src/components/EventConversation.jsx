@@ -15,10 +15,23 @@ function EventConversation({ event, bookings = [], id }) {
       return [{ id: event.customer_id, label: event.customer_name }];
     }
     if (user.role === "customer") {
-      return [...new Set([
-        event.organizer_id,
-        ...bookings.map((booking) => booking.organizer_id),
-      ].filter(Boolean))].map((id) => ({ id, label: `Organizer #${id}` }));
+      const assignedOrganizers = [
+        ...(event.organizer_id
+          ? [{ id: event.organizer_id, name: event.organizer_name }]
+          : []),
+        ...bookings
+          .filter((booking) => booking.organizer_id)
+          .map((booking) => ({
+            id: booking.organizer_id,
+            name: booking.organizer_name,
+          })),
+      ];
+      return [...new Map(
+        assignedOrganizers.map((organizer) => [
+          organizer.id,
+          { id: organizer.id, label: organizer.name || `Organizer #${organizer.id}` },
+        ]),
+      ).values()];
     }
     return [];
   }, [bookings, event, user.role]);
@@ -36,6 +49,7 @@ function EventConversation({ event, bookings = [], id }) {
     let active = true;
     let timeoutId;
     const refreshMessages = async () => {
+      if (!active || document.visibilityState !== "visible") return;
       try {
         const result = await api.eventMessages(token, event.id);
         if (active) {
@@ -51,12 +65,19 @@ function EventConversation({ event, bookings = [], id }) {
         if ([401, 403, 404].includes(requestError.status)) return;
       }
 
-      if (active) timeoutId = window.setTimeout(refreshMessages, 2500);
+      if (active) timeoutId = window.setTimeout(refreshMessages, 10000);
     };
 
+    const handleVisibilityChange = () => {
+      window.clearTimeout(timeoutId);
+      if (document.visibilityState === "visible") refreshMessages();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     refreshMessages();
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.clearTimeout(timeoutId);
     };
   }, [event.id, token]);

@@ -58,6 +58,7 @@ class EventRead(BaseModel):
     customer_name: str
     customer_email: str
     organizer_id: int | None
+    organizer_name: str | None
     customer_phone: str | None
     event_date: datetime
     venue: str
