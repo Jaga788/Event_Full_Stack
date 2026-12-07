@@ -29,6 +29,10 @@ export async function apiRequest(path, { method = "GET", body, token, form, form
   }
 
   if (!response.ok) {
+    if (response.status === 401 && token && typeof window !== "undefined") {
+      window.dispatchEvent(new Event("auth:unauthorized"));
+    }
+
     let message = response.status >= 500
       ? `The API returned ${response.status}. Check the FastAPI terminal for the underlying error.`
       : `Request failed (${response.status})`;
