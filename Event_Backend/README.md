@@ -135,9 +135,10 @@ package fields until a review feature is implemented.
 
 Admins can upload JPEG, PNG, GIF, or WebP images up to 5 MB with `POST /uploads/images`
 (multipart field `file`); the returned `image_url` can be used when creating a package or service.
-Uploads are stored under `UPLOAD_DIR` (default `uploads/`) and served from `/uploads/`. Configure
-`UPLOAD_DIR` to point to persistent storage when deploying, since a local container filesystem may
-be temporary.
+Uploads are stored under `UPLOAD_DIR` (default `uploads/`), created at startup, and served from
+`/uploads/`. Configure `UPLOAD_DIR` to point to persistent storage when deploying. On Render, mount
+a persistent disk and set `UPLOAD_DIR` to its mount path (for example, `/var/data/uploads`), since
+files on the default container filesystem are lost on restart or redeploy.
 
 ## User endpoints
 

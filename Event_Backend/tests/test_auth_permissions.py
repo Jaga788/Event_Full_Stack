@@ -16,7 +16,9 @@ from app.models.user import User
 
 
 @pytest.fixture
-def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+def client(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Iterator[TestClient]:
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -34,6 +36,15 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
         "JWT_SECRET_KEY",
         SecretStr("test-jwt-secret-key-that-is-at-least-32-bytes"),
     )
+    upload_dir = tmp_path / "uploads"
+    monkeypatch.setattr(settings, "UPLOAD_DIR", upload_dir)
+    static_files = next(
+        route.app
+        for route in app.routes
+        if getattr(route, "name", None) == "uploads"
+    )
+    monkeypatch.setattr(static_files, "directory", str(upload_dir))
+    monkeypatch.setattr(static_files, "all_directories", [str(upload_dir)])
 
     with TestClient(app) as test_client:
         yield test_client
@@ -71,6 +82,18 @@ def login(client: TestClient, email: str, password: str = "safe-password-123"):
 
 def auth_header(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+def test_missing_upload_returns_not_found_with_cors(client: TestClient) -> None:
+    response = client.get(
+        "/uploads/missing.jpg",
+        headers={"Origin": "https://event-full-stack-sigma.vercel.app"},
+    )
+
+    assert response.status_code == 404
+    assert response.headers["access-control-allow-origin"] == (
+        "https://event-full-stack-sigma.vercel.app"
+    )
 
 
 @pytest.mark.parametrize(

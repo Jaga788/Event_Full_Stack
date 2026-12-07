@@ -34,6 +34,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
         raise RuntimeError(
             "Set JWT_SECRET_KEY in .env to a random secret of at least 32 characters"
         )
+    settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     create_tables()
     yield
 
