@@ -17,6 +17,7 @@ from sqlalchemy.sql import func
 
 from app.database import Base
 from app.models.category import Category
+from app.models.user import User
 
 service_event_categories = Table(
     "service_event_categories",
@@ -41,6 +42,10 @@ class ServiceListing(Base):
             "dietary_type IS NULL OR dietary_type IN ('veg', 'non_veg')",
             name="ck_service_listing_dietary_type",
         ),
+        CheckConstraint(
+            "vendor_status IN ('pending', 'approved', 'rejected')",
+            name="ck_service_listing_vendor_status",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
@@ -52,6 +57,13 @@ class ServiceListing(Base):
     organizer_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"), index=True
     )
+    vendor_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), index=True
+    )
+    vendor_status: Mapped[str] = mapped_column(
+        String(20), default="approved", server_default="approved", nullable=False
+    )
+    vendor_review_note: Mapped[str | None] = mapped_column(Text)
     price: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     price_unit: Mapped[str] = mapped_column(String(20), nullable=False)
     dietary_type: Mapped[str | None] = mapped_column(String(7))
@@ -63,7 +75,17 @@ class ServiceListing(Base):
     event_categories: Mapped[list[Category]] = relationship(
         secondary=service_event_categories, lazy="selectin"
     )
+    vendor: Mapped["User | None"] = relationship(
+        "User", foreign_keys=[vendor_id], lazy="joined"
+    )
 
     @property
     def event_category_ids(self) -> list[int]:
         return [category.id for category in self.event_categories]
+
+    @property
+    def vendor_name(self) -> str | None:
+        if self.vendor is None:
+            return None
+        profile = self.vendor.vendor_profile
+        return profile.business_name if profile else self.vendor.full_name

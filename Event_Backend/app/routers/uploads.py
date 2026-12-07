@@ -24,7 +24,7 @@ IMAGE_FORMATS = {
 @router.post("/images", status_code=status.HTTP_201_CREATED)
 async def upload_image(
     file: UploadFile = File(...),
-    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+    _uploader: User = Depends(require_roles(UserRole.ADMIN, UserRole.VENDOR)),
 ) -> dict[str, str]:
     image_format = IMAGE_FORMATS.get(file.content_type or "")
     if image_format is None:

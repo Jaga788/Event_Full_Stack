@@ -1,11 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutDashboard, MessageSquareText, ClipboardCheck } from "lucide-react";
+import { LayoutDashboard, MessageSquareText, ClipboardCheck, X } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import DashboardLayout from "../components/DashboardLayout";
 import EventConversation from "../components/EventConversation";
 import { useAuth } from "../context/AuthContext";
 import { formatINR } from "../utils/format";
+
+function formatDate(value) {
+  return value
+    ? new Date(value).toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    })
+    : "Not scheduled";
+}
 
 function OrganizerDashboard() {
   const { user, token, logout } = useAuth();
@@ -17,6 +27,7 @@ function OrganizerDashboard() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [activeConversationEventId, setActiveConversationEventId] = useState(null);
+  const [selectedEventId, setSelectedEventId] = useState(null);
   const sections = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
     { id: "assigned-work", label: "Assigned work", icon: ClipboardCheck },
@@ -32,6 +43,19 @@ function OrganizerDashboard() {
     });
     return grouped;
   }, [bookings]);
+  const selectedEvent = events.find((event) => event.id === selectedEventId) || null;
+  const selectedEventBookings = selectedEventId == null
+    ? []
+    : bookingsByEvent.get(selectedEventId) || [];
+
+  useEffect(() => {
+    if (selectedEventId == null) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setSelectedEventId(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [selectedEventId]);
 
   const refresh = useCallback(async () => {
     const [assignedEvents, assignedBookings] = await Promise.all([
@@ -105,6 +129,7 @@ function OrganizerDashboard() {
     booking.status === "confirmed" ? ["completed", "cancelled"] : []
   );
   const navigateToSection = (item) => {
+    setSelectedEventId(null);
     navigate(`/organizer/${item}`);
   };
   const exitOrganizer = () => {
@@ -186,70 +211,136 @@ function OrganizerDashboard() {
               <p className="empty-text">No work has been assigned to your account yet.</p>
             </section>
           ) : (
-            <div className="organizer-work-list">
+            <div className="organizer-event-grid">
               {events.map((event) => {
                 const eventBookings = bookingsByEvent.get(event.id) || [];
+                const bookingTotal = eventBookings.reduce(
+                  (sum, booking) => sum + Number(booking.total_price),
+                  0,
+                );
                 return (
-                  <article className="admin-panel organizer-work-card" key={event.id}>
-                    <div className="order-header">
+                  <article className="organizer-event-card" key={event.id}>
+                    <div className="organizer-event-card-top">
                       <div>
-                        <p className="eyebrow">EVENT #{event.id}</p>
+                        <p className="customer-event-reference">EVENT REQUEST #{event.id}</p>
                         <h2>{event.title}</h2>
+                        <p className="muted">Submitted {formatDate(event.created_at)}</p>
                       </div>
-                      <span className={`status-badge status-${event.status}`}>{event.status}</span>
+                      <span className={`customer-status customer-status-${event.status}`}>{event.status}</span>
                     </div>
-                    <div className="organizer-customer-details">
-                      <p><strong>Customer:</strong> {event.customer_name} · {event.customer_email}</p>
-                      {event.customer_phone && (
-                        <p><strong>Phone:</strong> <a href={`tel:${event.customer_phone}`}>{event.customer_phone}</a></p>
-                      )}
-                      <p><strong>Event date:</strong> {new Date(event.event_date).toLocaleDateString()}</p>
-                      <p><strong>Venue:</strong> {event.venue}</p>
-                      <p><strong>Budget:</strong> {event.budget == null ? "Not specified" : formatINR(event.budget)}</p>
-                      {event.description && <p><strong>Details:</strong> {event.description}</p>}
+                    <div className="organizer-event-summary">
+                      <p><strong>Event date</strong><span>{formatDate(event.event_date)}</span></p>
+                      <p><strong>Venue</strong><span>{event.venue || "Not specified"}</span></p>
+                      <p><strong>Event organizer</strong><span>{event.organizer_name || user.full_name}</span></p>
+                      <p><strong>Service bookings</strong><span>{eventBookings.length}</span></p>
                     </div>
-                    {eventStatusOptions(event).length > 0 && (
-                      <label className="organizer-status-control">
-                        Update event status
-                        <select value={event.status} disabled={busy} onChange={(change) => updateStatus(
-                          () => api.updateEventStatus(token, event.id, change.target.value),
-                          "Event status updated.",
-                        )}>
-                          <option value={event.status}>{event.status}</option>
-                          {eventStatusOptions(event).map((status) => <option key={status} value={status}>{status}</option>)}
-                        </select>
-                      </label>
-                    )}
-                    <section className="order-items">
-                      <h3>Service bookings</h3>
-                      {eventBookings.length ? eventBookings.map((booking) => (
-                        <div className="order-item organizer-booking" key={booking.id}>
-                          <div>
-                            <strong>{booking.item_title}</strong>
-                            <p>{booking.quantity} × {formatINR(booking.unit_price)} · Total {formatINR(booking.total_price)}</p>
-                            <p>Booking #{booking.id} · {booking.status}</p>
-                          </div>
-                          {bookingStatusOptions(booking).length > 0 && (
-                            <label>
-                              Update status
-                              <select value={booking.status} disabled={busy} onChange={(change) => updateStatus(
-                                () => api.updateBookingStatus(token, booking.id, change.target.value),
-                                "Booking status updated.",
-                              )}>
-                                <option value={booking.status}>{booking.status}</option>
-                                {bookingStatusOptions(booking).map((status) => <option key={status} value={status}>{status}</option>)}
-                              </select>
-                            </label>
-                          )}
-                        </div>
-                      )) : <p className="muted">No individual service bookings are attached to this event.</p>}
-                    </section>
+                    <div className="organizer-event-card-bottom">
+                      <span>Bookings total<strong>{formatINR(bookingTotal)}</strong></span>
+                      <button className="btn btn-small" type="button" onClick={() => setSelectedEventId(event.id)}>
+                        View details
+                      </button>
+                    </div>
                   </article>
                 );
               })}
             </div>
           )}
         </>
+      )}
+
+      {selectedEvent && (
+        <div
+          className="customer-event-modal-backdrop"
+          onMouseDown={(mouseEvent) => {
+            if (mouseEvent.target === mouseEvent.currentTarget) setSelectedEventId(null);
+          }}
+        >
+          <section
+            className="customer-event-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="organizer-event-modal-title"
+          >
+            <header className="customer-event-modal-header">
+              <div>
+                <p className="eyebrow">EVENT REQUEST #{selectedEvent.id}</p>
+                <h2 id="organizer-event-modal-title">{selectedEvent.title}</h2>
+              </div>
+              <button
+                type="button"
+                className="customer-modal-close"
+                aria-label="Close event details"
+                onClick={() => setSelectedEventId(null)}
+              >
+                <X size={20} aria-hidden="true" />
+              </button>
+            </header>
+
+            <span className={`customer-status customer-status-${selectedEvent.status}`}>
+              {selectedEvent.status}
+            </span>
+            <div className="customer-event-modal-facts">
+              <p><strong>Customer</strong><span>{selectedEvent.customer_name} · {selectedEvent.customer_email}</span></p>
+              {selectedEvent.customer_phone && (
+                <p><strong>Phone</strong><span><a href={`tel:${selectedEvent.customer_phone}`}>{selectedEvent.customer_phone}</a></span></p>
+              )}
+              <p><strong>Event date</strong><span>{formatDate(selectedEvent.event_date)}</span></p>
+              <p><strong>Venue</strong><span>{selectedEvent.venue || "Not specified"}</span></p>
+              <p><strong>Event organizer</strong><span>{selectedEvent.organizer_name || user.full_name}</span></p>
+              <p><strong>Budget</strong><span>{selectedEvent.budget == null ? "Not specified" : formatINR(selectedEvent.budget)}</span></p>
+              {selectedEvent.description && (
+                <p className="customer-event-description">
+                  <strong>Event details</strong><span>{selectedEvent.description}</span>
+                </p>
+              )}
+            </div>
+
+            {eventStatusOptions(selectedEvent).length > 0 && (
+              <label className="organizer-status-control">
+                Update event status
+                <select value={selectedEvent.status} disabled={busy} onChange={(change) => updateStatus(
+                  () => api.updateEventStatus(token, selectedEvent.id, change.target.value),
+                  "Event status updated.",
+                )}>
+                  <option value={selectedEvent.status}>{selectedEvent.status}</option>
+                  {eventStatusOptions(selectedEvent).map((status) => <option key={status} value={status}>{status}</option>)}
+                </select>
+              </label>
+            )}
+
+            <section className="customer-bookings-section">
+              <h3>Service bookings</h3>
+              {selectedEventBookings.length ? selectedEventBookings.map((booking) => (
+                <article className="customer-booking-card" key={booking.id}>
+                  <div className="customer-booking-card-header">
+                    <div>
+                      <strong>{booking.item_title}</strong>
+                      <span>Booking #{booking.id}</span>
+                    </div>
+                    <span className={`customer-status customer-status-${booking.status}`}>
+                      {booking.status}
+                    </span>
+                  </div>
+                  <p>{booking.quantity} × {formatINR(booking.unit_price)} · Total: {formatINR(booking.total_price)}</p>
+                  {bookingStatusOptions(booking).length > 0 && (
+                    <label className="organizer-booking-status">
+                      Update booking status
+                      <select value={booking.status} disabled={busy} onChange={(change) => updateStatus(
+                        () => api.updateBookingStatus(token, booking.id, change.target.value),
+                        "Booking status updated.",
+                      )}>
+                        <option value={booking.status}>{booking.status}</option>
+                        {bookingStatusOptions(booking).map((status) => <option key={status} value={status}>{status}</option>)}
+                      </select>
+                    </label>
+                  )}
+                </article>
+              )) : (
+                <p className="muted">No individual service bookings are attached to this event.</p>
+              )}
+            </section>
+          </section>
+        </div>
       )}
 
       {activeItem === "messages" && (

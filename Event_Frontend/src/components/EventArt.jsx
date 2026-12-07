@@ -34,7 +34,9 @@ function EventArtContent({ service, className, category, images }) {
           src={image}
           alt={`${service.name} event`}
           loading="lazy"
-          onError={() => setImageIndex((current) => current + 1)}
+          onError={() => setImageIndex((current) => (
+            service.image ? images.length : current + 1
+          ))}
         />
       </div>
     );

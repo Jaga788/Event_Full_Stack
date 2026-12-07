@@ -65,6 +65,7 @@ def list_bookings(
             UserRole.ADMIN,
             UserRole.ORGANIZER,
             UserRole.CUSTOMER,
+            UserRole.VENDOR,
         )
     ),
 ) -> list[BookingRead]:
@@ -80,6 +81,7 @@ def get_booking(
             UserRole.ADMIN,
             UserRole.ORGANIZER,
             UserRole.CUSTOMER,
+            UserRole.VENDOR,
         )
     ),
 ) -> BookingRead:

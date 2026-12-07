@@ -6,6 +6,7 @@ import {
   Package,
   Tags,
   Users,
+  Store,
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
@@ -17,7 +18,7 @@ import SuccessToast from "../components/SuccessToast";
 import useCatalog from "../hooks/useCatalog";
 import CategoryThumbnail from "../components/CategoryThumbnail";
 
-const sections = ["Overview", "Users", "Events", "Bookings", "Catalog", "Categories"];
+const sections = ["Overview", "Users", "Events", "Bookings", "Catalog", "Categories", "Marketplace"];
 const sectionIcons = {
   Overview: LayoutDashboard,
   Users,
@@ -25,6 +26,7 @@ const sectionIcons = {
   Bookings: ClipboardList,
   Catalog: Package,
   Categories: Tags,
+  Marketplace: Store,
 };
 const sectionHeaders = {
   Overview: {
@@ -50,6 +52,10 @@ const sectionHeaders = {
   Categories: {
     title: "Category management",
     description: "Create, edit, and manage event and service categories.",
+  },
+  Marketplace: {
+    title: "Vendor marketplace",
+    description: "Approve vendor accounts and services, then track platform commissions.",
   },
 };
 const bookingStatuses = ["requested", "confirmed", "cancelled", "completed"];
@@ -86,6 +92,12 @@ function AdminDashboard() {
   const [data, setData] = useState({
     users: [], events: [], bookings: [], categories: [], packages: [], services: [],
   });
+  const [marketplace, setMarketplace] = useState({
+    vendors: [],
+    services: [],
+    commissions: [],
+    rates: { customer_rate: "0", vendor_rate: "10" },
+  });
   const [categoryForm, setCategoryForm] = useState({ name: "", kind: "event", description: "" });
   const [serviceForm, setServiceForm] = useState(initialServiceForm);
   const [packageForm, setPackageForm] = useState(initialPackageForm);
@@ -117,14 +129,30 @@ function AdminDashboard() {
       api.bookings(token),
       api.categories("?limit=200"),
       api.packages(),
-      api.services(),
+      api.adminServices(token),
     ]);
     setData({ users, events, bookings, categories, packages, services });
+  }, [token]);
+
+  const refreshMarketplace = useCallback(async () => {
+    const [vendors, services, commissions, rates] = await Promise.all([
+      api.vendors(token),
+      api.vendorServicesForReview(token),
+      api.vendorCommissions(token),
+      api.commissionRates(),
+    ]);
+    setMarketplace({ vendors, services, commissions, rates });
   }, [token]);
 
   useEffect(() => {
     refresh().catch((requestError) => setError(requestError.message));
   }, [refresh]);
+
+  useEffect(() => {
+    if (section === "Marketplace") {
+      refreshMarketplace().catch((requestError) => setError(requestError.message));
+    }
+  }, [refreshMarketplace, section]);
 
   useEffect(() => {
     if (workspaceRef.current) workspaceRef.current.scrollTop = 0;
@@ -143,6 +171,7 @@ function AdminDashboard() {
     try {
       await action();
       await refresh();
+      if (section === "Marketplace") await refreshMarketplace();
       showSuccessToast(message);
       return true;
     } catch (requestError) {
@@ -378,12 +407,12 @@ function AdminDashboard() {
                 <tr key={account.id}>
                   <td>{account.full_name}</td><td>{account.email}</td>
                   <td>
-                    <select aria-label={`Role for ${account.full_name}`} value={account.role} disabled={busy || account.id === user.id}
+                    <select aria-label={`Role for ${account.full_name}`} value={account.role} disabled={busy || account.id === user.id || account.role === "vendor"}
                       onChange={(event) => runAction(
                         () => api.updateUserRole(token, account.id, event.target.value),
                         "User role updated.",
                       )}>
-                      {["customer", "organizer", "admin"].map((role) => <option key={role} value={role}>{role}</option>)}
+                      {["customer", "organizer", "admin", ...(account.role === "vendor" ? ["vendor"] : [])].map((role) => <option key={role} value={role}>{role}</option>)}
                     </select>
                   </td>
                   <td>{account.is_active ? "Active" : "Inactive"}</td>
@@ -501,6 +530,7 @@ function AdminDashboard() {
                         {bookingStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
                       </select>
                     )}
+
                   </td>
                   <td>
                     <select aria-label={`Organizer for booking ${booking.id}`}
@@ -526,6 +556,173 @@ function AdminDashboard() {
               ))}</tbody>
             </table>
             {data.bookings.length === 0 && <p className="empty-text">No bookings found.</p>}
+          </div>
+        </section>
+      )}
+
+      {section === "Marketplace" && (
+        <section className="admin-panel vendor-marketplace-panel">
+          <div className="vendor-marketplace-subsection">
+            <h2>Commission rates</h2>
+            <p className="muted">
+              Set the global percentage used for new bookings. Existing bookings keep their saved rates.
+            </p>
+            <form
+              className="commission-rate-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                runAction(
+                  () => api.updateCommissionRates(token, {
+                    customer_rate: Number(marketplace.rates.customer_rate),
+                    vendor_rate: Number(marketplace.rates.vendor_rate),
+                  }),
+                  "Commission rates updated.",
+                );
+              }}
+            >
+              <label>
+                Customer fee (%)
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={marketplace.rates.customer_rate}
+                  onChange={(event) => setMarketplace((current) => ({
+                    ...current,
+                    rates: { ...current.rates, customer_rate: event.target.value },
+                  }))}
+                  required
+                />
+              </label>
+              <label>
+                Vendor commission (%)
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={marketplace.rates.vendor_rate}
+                  onChange={(event) => setMarketplace((current) => ({
+                    ...current,
+                    rates: { ...current.rates, vendor_rate: event.target.value },
+                  }))}
+                  required
+                />
+              </label>
+              <button className="btn btn-small" type="submit" disabled={busy}>
+                Save commission rates
+              </button>
+            </form>
+          </div>
+          <div className="admin-panel-heading">
+            <div>
+              <h2>Vendor accounts</h2>
+              <p className="muted">Approve a vendor before approving their service listings.</p>
+            </div>
+            <span className="admin-panel-count">
+              {marketplace.vendors.filter((vendor) => vendor.status === "pending").length} awaiting review
+            </span>
+          </div>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead><tr><th>Business</th><th>Owner</th><th>Contact</th><th>About</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>{marketplace.vendors.map((vendor) => (
+                <tr key={vendor.id}>
+                  <td>{vendor.business_name}</td>
+                  <td>{vendor.full_name}<small>{vendor.email}</small></td>
+                  <td><a href={`tel:${vendor.phone}`}>{vendor.phone}</a></td>
+                  <td>{vendor.description || "—"}</td>
+                  <td><span className={`customer-status customer-status-${vendor.status}`}>{vendor.status}</span></td>
+                  <td className="vendor-review-actions">
+                    {vendor.status !== "approved" && <button className="btn btn-small" type="button" disabled={busy}
+                      onClick={() => runAction(
+                        () => api.updateVendorStatus(token, vendor.user_id, "approved"),
+                        "Vendor account approved.",
+                      )}>Approve</button>}
+                    {vendor.status !== "rejected" && <button className="admin-action-button danger" type="button" disabled={busy}
+                      onClick={() => runAction(
+                        () => api.updateVendorStatus(token, vendor.user_id, "rejected", "Application not approved."),
+                        "Vendor account rejected.",
+                      )}>Reject</button>}
+                    {vendor.status === "approved" && <button className="admin-action-button danger" type="button" disabled={busy}
+                      onClick={() => runAction(
+                        () => api.updateVendorStatus(token, vendor.user_id, "suspended", "Account suspended by admin."),
+                        "Vendor account suspended.",
+                      )}>Suspend</button>}
+                  </td>
+                </tr>
+              ))}</tbody>
+            </table>
+            {!marketplace.vendors.length && <p className="empty-text">No vendor applications yet.</p>}
+          </div>
+
+          <div className="vendor-marketplace-subsection">
+            <h2>Submitted service listings</h2>
+            <p className="muted">Approving a listing makes it visible in the customer catalog.</p>
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead><tr><th>Service</th><th>Vendor</th><th>Price</th><th>Status</th><th>Review</th></tr></thead>
+                <tbody>{marketplace.services.map((service) => (
+                  <tr key={service.id}>
+                    <td>{service.title}<small>{service.description}</small></td>
+                    <td>{service.vendor_name || `Vendor #${service.vendor_id}`}</td>
+                    <td>{formatINR(service.price)} / {service.price_unit.replaceAll("_", " ")}</td>
+                    <td><span className={`customer-status customer-status-${service.vendor_status}`}>{service.vendor_status}</span>
+                      {service.vendor_review_note && <small>{service.vendor_review_note}</small>}</td>
+                    <td className="vendor-review-actions">
+                      {service.vendor_status !== "approved" && <button className="btn btn-small" type="button" disabled={busy}
+                        onClick={() => runAction(
+                          () => api.reviewVendorService(token, service.id, "approved"),
+                          "Service approved and published.",
+                        )}>Approve</button>}
+                      {service.vendor_status !== "rejected" && <button className="admin-action-button danger" type="button" disabled={busy}
+                        onClick={() => runAction(
+                          () => api.reviewVendorService(token, service.id, "rejected", "Please update the listing details."),
+                          "Service returned to the vendor.",
+                        )}>Reject</button>}
+                    </td>
+                  </tr>
+                ))}</tbody>
+              </table>
+              {!marketplace.services.length && <p className="empty-text">No vendor services submitted yet.</p>}
+            </div>
+          </div>
+
+          <div className="vendor-marketplace-subsection">
+            <h2>Commission ledger</h2>
+            <p className="muted">
+              Vendor commission due: <strong>{formatINR(marketplace.commissions
+                .filter((booking) => booking.commission_status === "due")
+                .reduce((sum, booking) => sum + Number(booking.commission_amount), 0))}</strong>.
+              Customer fees recorded (not collected by this API): <strong>{formatINR(marketplace.commissions
+                .reduce((sum, booking) => sum + Number(booking.customer_commission_amount), 0))}</strong>.
+            </p>
+            <div className="admin-table-wrap">
+              <table className="admin-table">
+                <thead><tr><th>Booking / service</th><th>Event</th><th>Customer</th><th>Vendor</th><th>Booking value</th><th>Customer fee</th><th>Vendor commission</th><th>Vendor status</th><th>Action</th></tr></thead>
+                <tbody>{marketplace.commissions.map((booking) => (
+                  <tr key={booking.id}>
+                    <td>#{booking.id}<small>{booking.item_title}</small></td>
+                    <td>{booking.event_title}<small>{formatDate(booking.event_date)} · {booking.event_venue}</small></td>
+                    <td>{booking.customer_name}<small>{booking.customer_email}</small></td>
+                    <td>{booking.vendor_name || "—"}</td>
+                    <td>{formatINR(booking.total_price)}</td>
+                    <td>{formatINR(booking.customer_commission_amount)}<small>{booking.customer_commission_rate}% · not collected</small></td>
+                    <td>{formatINR(booking.commission_amount)}<small>{booking.commission_rate}% · {booking.commission_status}</small></td>
+                    <td>{booking.vendor_status}</td>
+                    <td>{booking.commission_status === "due" ? (
+                      <button className="admin-action-button" type="button" disabled={busy}
+                        onClick={() => runAction(
+                          () => api.settleVendorCommission(token, booking.id),
+                          "Commission marked as settled.",
+                        )}>Mark settled</button>
+                    ) : "—"}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+              {!marketplace.commissions.length && <p className="empty-text">No commission-bearing bookings yet.</p>}
+            </div>
           </div>
         </section>
       )}

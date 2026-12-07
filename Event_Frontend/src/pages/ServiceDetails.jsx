@@ -83,6 +83,7 @@ function ServiceDetails() {
             {formatINR(service.price)} <small>{service.unit}</small>
           </p>
           <p className="desc">{service.desc}</p>
+          {service.vendorName && <p className="service-vendor-name">Provided by {service.vendorName}</p>}
 
           <ul className="meta">
             {category && <li>🎊 {category.name}</li>}
@@ -113,7 +114,7 @@ function ServiceDetails() {
             </button>
           </div>
           {actionError && <p className="error" role="alert">{actionError}</p>}
-          <p className="note">Booking requests are sent to the organizer for confirmation; payment is handled separately.</p>
+          <p className="note">Booking requests are routed to the service owner for confirmation. Payment is handled separately.</p>
         </div>
       </div>
 

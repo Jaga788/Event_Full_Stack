@@ -37,7 +37,10 @@ function OrderSuccess() {
         <p><b>Items requested:</b> {location.state?.bookingCount || 1}</p>
         <p><b>Event date:</b> {location.state?.eventDate ? formatDate(location.state.eventDate) : "See event details"}</p>
         <p><b>Venue:</b> {location.state?.venue || `Event #${booking.event_id}`}</p>
-        <p><b>Booking total:</b> {formatINR(booking.total_price)}</p>
+        <p><b>Booking subtotal:</b> {formatINR(booking.total_price)}</p>
+        <p><b>Customer fee ({booking.customer_commission_rate}%):</b> {formatINR(booking.customer_commission_amount)}</p>
+        <p><b>Estimated total:</b> {formatINR(Number(booking.total_price) + Number(booking.customer_commission_amount))}</p>
+        <p className="muted">The fee is recorded with the request; no payment was collected.</p>
         <p><b>Status:</b> {booking.status}</p>
       </div>
       <div className="details-actions center-actions">

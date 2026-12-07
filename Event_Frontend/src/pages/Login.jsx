@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -32,7 +32,8 @@ function Login() {
       navigate(
         goBackTo !== "/" ? goBackTo
           : currentUser?.role === "admin" ? "/admin"
-            : currentUser?.role === "organizer" ? "/organizer" : "/",
+            : currentUser?.role === "organizer" ? "/organizer"
+              : currentUser?.role === "vendor" ? "/vendor" : "/",
         { replace: true },
       );
     } catch (requestError) {
@@ -76,6 +77,7 @@ function Login() {
           </button>
         </p>
         {isSignup && <p className="hint">New accounts are registered as customers. Admins can assign organizer access.</p>}
+        {!isSignup && <p className="vendor-register-link"><Link to="/vendor/register">Register as a vendor</Link></p>}
       </form>
     </div>
   );

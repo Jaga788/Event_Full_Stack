@@ -56,6 +56,7 @@ function mapCatalogItem(item, type, categories, serviceCategories) {
     guests: item.max_guests ? `Up to ${item.max_guests} guests` : "",
     rating: item.average_rating || 0,
     reviews: item.review_count || 0,
+    vendorName: item.vendor_name || "",
     min: 1,
     step: 1,
   };

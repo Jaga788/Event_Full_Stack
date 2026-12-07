@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 from app.core.commerce import BookingStatus, CatalogItemType
 
@@ -100,8 +100,12 @@ class BookingRead(BaseModel):
     id: int
     customer_id: int
     customer_name: str
+    customer_email: EmailStr
     organizer_id: int | None
     organizer_name: str | None
+    vendor_id: int | None
+    vendor_name: str | None
+    vendor_phone: str | None
     event_id: int
     item_type: CatalogItemType
     package_id: int | None
@@ -112,4 +116,14 @@ class BookingRead(BaseModel):
     unit_price: Decimal
     total_price: Decimal
     status: BookingStatus
+    vendor_status: str
+    commission_rate: Decimal
+    commission_amount: Decimal
+    commission_status: str
+    customer_commission_rate: Decimal
+    customer_commission_amount: Decimal
+    event_title: str
+    event_date: datetime
+    event_venue: str
+    customer_phone: str | None
     created_at: datetime

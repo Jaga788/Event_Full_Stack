@@ -1,12 +1,16 @@
 
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, DateTime, Enum as SqlEnum, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from app.database import Base
 from app.core.roles import UserRole
+
+if TYPE_CHECKING:
+    from app.models.vendor_profile import VendorProfile
 
 
 class User(Base):
@@ -31,4 +35,7 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+    vendor_profile: Mapped["VendorProfile | None"] = relationship(
+        "VendorProfile", back_populates="user", uselist=False, lazy="joined"
     )

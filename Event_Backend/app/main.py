@@ -22,6 +22,7 @@ from app.routers.packages import router as packages_router
 from app.routers.service_listings import router as services_router
 from app.routers.uploads import router as uploads_router
 from app.routers.users import router as users_router
+from app.routers.vendors import router as vendors_router
 
 
 @asynccontextmanager
@@ -62,6 +63,7 @@ app.include_router(cart_router)
 app.include_router(favorites_router)
 app.include_router(bookings_router)
 app.include_router(users_router)
+app.include_router(vendors_router)
 app.include_router(categories_router)
 app.include_router(events_router)
 app.include_router(messages_router)

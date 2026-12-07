@@ -18,8 +18,17 @@ For an existing Supabase `users` table, add the role column in the Supabase SQL 
 ```sql
 ALTER TABLE public.users
 ADD COLUMN role VARCHAR(9) NOT NULL DEFAULT 'customer'
-CHECK (role IN ('admin', 'organizer', 'customer'));
+CHECK (role IN ('admin', 'organizer', 'customer', 'vendor'));
 ```
+
+For the vendor marketplace, apply
+[`alembic/add_vendor_marketplace.sql`](./alembic/add_vendor_marketplace.sql)
+in the Supabase SQL Editor before deploying the backend. The migration adds the vendor role,
+service ownership, booking commission snapshots, and vendor profiles. New local databases are
+created from the current SQLAlchemy models automatically.
+For dynamic customer and vendor commission rates, apply
+[`alembic/add_dynamic_commissions.sql`](./alembic/add_dynamic_commissions.sql)
+after the vendor marketplace migration and before deploying this version.
 
 To store vegetarian and non-vegetarian service listings, apply
 [`alembic/add_service_listing_dietary_type.sql`](./alembic/add_service_listing_dietary_type.sql)
@@ -41,7 +50,12 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```env
 JWT_SECRET_KEY=replace_with_your_generated_value
 JWT_ACCESS_TOKEN_EXPIRE_MINUTES=30
+VENDOR_COMMISSION_PERCENT=10
 ```
+
+`VENDOR_COMMISSION_PERCENT` seeds the initial vendor rate when the settings row is first created.
+The existing-database migration inserts a 10% baseline; after migration, Admins manage the rate
+in the dashboard.
 
 The app refuses to start if `JWT_SECRET_KEY` is missing or shorter than 32 characters. Register
 users through `POST /users`; new accounts always have the `customer` role. Promote the first
@@ -54,7 +68,7 @@ UPDATE public.users SET role = 'admin' WHERE email = 'admin@example.com';
 Sign in at `POST /auth/token` using form fields `username` (your email) and `password`. Send the
 returned access token as `Authorization: Bearer <token>` on protected requests. `GET /auth/me`
 returns the authenticated account and role; the frontend can use that role to select the
-Admin/Organizer/Customer dashboard. Administrators can assign roles with
+Admin/Organizer/Customer/Vendor dashboard. Administrators can assign organizer roles with
 `PATCH /users/{user_id}/role` and a JSON body such as `{"role": "organizer"}`.
 
 Role permissions:
@@ -62,6 +76,7 @@ Role permissions:
 - **Admin:** manage users, roles, categories, catalog listings, all event requests, and all bookings. Admins accept requests, then assign organizers to events and service bookings independently.
 - **Organizer:** view only events or service bookings assigned to them, update accepted work through completion or cancellation, message the event customer, and call the customer using the phone link. Organizers cannot create events or manage catalog listings.
 - **Customer:** create and view only their own event requests and bookings, browse categories/packages/services, cancel requested bookings, and message organizers assigned to their event or service bookings.
+- **Vendor:** register a business account, then wait for Admin approval. Approved vendors submit service listings for separate Admin review, manage their service requests, and message or call customers after a booking.
 - **Admin communication:** read and send messages in every event conversation.
 
 The database health endpoint is available at `http://127.0.0.1:8000/health/db`.
@@ -103,6 +118,16 @@ Entertainment, Beauty & Styling, and Invitations & Gifts.
 - `POST /services`, `GET /services/{listing_id}`, `PUT /services/{listing_id}`,
   `DELETE /services/{listing_id}` — manage marketplace service listings
 - `GET /services?category_id=...&event_category_id=...` — filter listings
+- `GET /services/manage` — Admin-only list of Admin-managed listings, including inactive ones
+- `POST /vendors/register` — create a Vendor account and business profile (starts pending)
+- `GET /vendors/me`, `GET /vendors/services`, `POST /vendors/services` — Vendor profile and service listings
+- `PUT /vendors/services/{listing_id}` — update and resubmit a vendor listing for review
+- `GET /vendors/bookings`, `PATCH /vendors/bookings/{booking_id}/status` — manage vendor requests
+- `GET /vendors`, `PATCH /vendors/{vendor_id}/status` — Admin vendor approval and suspension
+- `GET /vendors/commission-rates` — read the current customer and vendor rates
+- `PATCH /vendors/moderation/commission-rates` — Admin-only update of the global commission rates
+- `GET /vendors/moderation/services`, `PATCH /vendors/moderation/services/{listing_id}` — Admin service review
+- `GET /vendors/moderation/commissions`, `PATCH /vendors/moderation/bookings/{booking_id}/commission` — Admin commission ledger
 
 Packages are listed under the seeded `Packages` service category and include event types, pricing,
 an optional badge and image URL, maximum guest count, and included items. Ratings are stored as
@@ -133,8 +158,9 @@ independent for each event and each service booking. Existing organizer assignme
 are preserved by the migration.
 
 Category, package, and service listing writes require the Admin role. Event messages are visible
-only to the customer, Admins, and organizers assigned to the event or one of its bookings.
-Organizers message the event customer; customers select an assigned organizer as the recipient.
+only to the customer, Admins, organizers assigned to the event or one of its bookings, and vendors
+with a service booking for the event. Organizers and vendors message the event customer; customers
+can select an assigned organizer or booked vendor as the recipient.
 
 ## Cart, favorites, and bookings
 
@@ -157,7 +183,13 @@ Checkout requires an event owned by the signed-in Customer and at least one acti
 Per-event items must have quantity `1`; per-plate/per-person items can have larger quantities.
 Successful checkout snapshots the current item title and price, creates `requested` bookings, and
 clears the cart in one transaction. If checkout fails, the cart is retained. Payment processing
-is not implemented yet; creating a booking does not charge the Customer.
+is not implemented yet; creating a booking does not charge the Customer. Admins configure global
+customer and vendor percentages in the Admin Marketplace dashboard (defaults are 0% and 10%).
+Each booking snapshots both rates and fee amounts, so changing the rates affects only new bookings.
+Customer fees are estimates recorded for the request and are not collected by this API. Vendor
+bookings show the saved vendor commission; once the vendor marks the service complete, the amount
+appears as due in the Admin ledger. Admins can mark it settled after collecting it. The ledger does
+not initiate charges or vendor payouts.
 
 ## AI event planner
 

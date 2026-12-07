@@ -55,13 +55,31 @@ def list_listings(
     )
 
 
+@router.get("/manage", response_model=list[ServiceListingRead])
+def list_admin_listings(
+    category_id: int | None = Query(default=None, gt=0),
+    event_category_id: int | None = Query(default=None, gt=0),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=100),
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+) -> list[ServiceListingRead]:
+    return service_listing_service.list_admin_listings(
+        db,
+        category_id=category_id,
+        event_category_id=event_category_id,
+        skip=skip,
+        limit=limit,
+    )
+
+
 @router.get("/{listing_id}", response_model=ServiceListingRead)
 def get_listing(
     listing_id: int,
     db: Session = Depends(get_db),
 ) -> ServiceListingRead:
     try:
-        return service_listing_service.get_listing(db, listing_id)
+        return service_listing_service.get_public_listing(db, listing_id)
     except ListingNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -87,7 +105,7 @@ def update_listing(
         ) from exc
     except ListingReferenceError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
         ) from exc
 
@@ -107,5 +125,10 @@ def delete_listing(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Service listing not found",
+        ) from exc
+    except ListingReferenceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
         ) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)

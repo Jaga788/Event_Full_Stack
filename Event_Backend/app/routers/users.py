@@ -11,6 +11,7 @@ from app.services.user_service import (
     UserAlreadyExistsError,
     UserDeletionConflictError,
     UserNotFoundError,
+    UserRoleChangeError,
 )
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -100,6 +101,10 @@ def update_user_role(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found",
+        ) from exc
+    except UserRoleChangeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
         ) from exc
 
 

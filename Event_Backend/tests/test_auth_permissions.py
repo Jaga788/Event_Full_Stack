@@ -182,7 +182,7 @@ def test_admin_can_assign_roles_and_customers_cannot(client: TestClient) -> None
     ).status_code == 401
 
 
-def test_only_admin_can_upload_supported_images(
+def test_admins_and_vendors_can_upload_supported_images(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -211,6 +211,26 @@ def test_only_admin_can_upload_supported_images(
         files={"file": ("sample.png", image_data, "image/png")},
     )
     assert denied.status_code == 403
+
+    vendor_registration = client.post(
+        "/vendors/register",
+        json={
+            "full_name": "Image Vendor",
+            "email": "image-vendor@example.com",
+            "password": "safe-password-123",
+            "business_name": "Image Vendor Business",
+            "phone": "9876543210",
+        },
+    )
+    assert vendor_registration.status_code == 201
+    vendor_token = login(client, "image-vendor@example.com").json()["access_token"]
+    vendor_upload = client.post(
+        "/uploads/images",
+        headers=auth_header(vendor_token),
+        files={"file": ("sample.png", image_data, "image/png")},
+    )
+    assert vendor_upload.status_code == 201
+    assert client.get(vendor_upload.json()["image_url"]).content == image_data
 
     admin_id = register_user(client, "image-admin@example.com")
     set_role(admin_id, UserRole.ADMIN)

@@ -147,6 +147,7 @@ def list_bookings(
     *,
     customer_id: int | None,
     organizer_id: int | None,
+    vendor_id: int | None = None,
 ) -> list[Booking]:
     statement = select(Booking).order_by(Booking.created_at.desc(), Booking.id.desc())
     if customer_id is not None:
@@ -158,6 +159,8 @@ def list_bookings(
                 Event.organizer_id == organizer_id,
             )
         )
+    if vendor_id is not None:
+        statement = statement.where(Booking.vendor_id == vendor_id)
     return list(db.scalars(statement).all())
 
 
@@ -169,6 +172,9 @@ def update_booking_status(
     db: Session, booking: Booking, new_status: BookingStatus
 ) -> Booking:
     booking.status = new_status
+    if new_status == BookingStatus.CANCELLED and booking.vendor_id is not None:
+        booking.vendor_status = "cancelled"
+        booking.commission_status = "void"
     db.commit()
     db.refresh(booking)
     return booking

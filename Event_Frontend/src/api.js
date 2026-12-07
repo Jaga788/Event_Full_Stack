@@ -53,6 +53,8 @@ export const api = {
     }),
   me: (token) => apiRequest("/auth/me", { token }),
   signup: (data) => apiRequest("/users", { method: "POST", body: data }),
+  registerVendor: (data) =>
+    apiRequest("/vendors/register", { method: "POST", body: data }),
   users: (token) => apiRequest("/users?limit=100", { token }),
   updateUserRole: (token, id, role) =>
     apiRequest(`/users/${id}/role`, { method: "PATCH", token, body: { role } }),
@@ -94,6 +96,7 @@ export const api = {
     apiRequest(`/events/${eventId}/messages`, { method: "POST", token, body: data }),
   packages: () => apiRequest("/packages?limit=100"),
   services: () => apiRequest("/services?limit=100"),
+  adminServices: (token) => apiRequest("/services/manage?limit=100", { token }),
   createPackage: (token, data) =>
     apiRequest("/packages", { method: "POST", token, body: data }),
   updatePackage: (token, id, data) =>
@@ -116,6 +119,49 @@ export const api = {
     apiRequest(`/services/${id}`, { method: "PUT", token, body: data }),
   deleteServiceListing: (token, id) =>
     apiRequest(`/services/${id}`, { method: "DELETE", token }),
+  vendorProfile: (token) => apiRequest("/vendors/me", { token }),
+  vendorServices: (token) => apiRequest("/vendors/services", { token }),
+  createVendorService: (token, data) =>
+    apiRequest("/vendors/services", { method: "POST", token, body: data }),
+  updateVendorService: (token, id, data) =>
+    apiRequest(`/vendors/services/${id}`, { method: "PUT", token, body: data }),
+  vendorBookings: (token) => apiRequest("/vendors/bookings", { token }),
+  updateVendorBooking: (token, id, status) =>
+    apiRequest(`/vendors/bookings/${id}/status`, {
+      method: "PATCH",
+      token,
+      body: { status },
+    }),
+  vendors: (token) => apiRequest("/vendors", { token }),
+  updateVendorStatus: (token, id, status, rejection_reason = null) =>
+    apiRequest(`/vendors/${id}/status`, {
+      method: "PATCH",
+      token,
+      body: { status, rejection_reason },
+    }),
+  vendorServicesForReview: (token) =>
+    apiRequest("/vendors/moderation/services", { token }),
+  reviewVendorService: (token, id, status, rejection_reason = null) =>
+    apiRequest(`/vendors/moderation/services/${id}`, {
+      method: "PATCH",
+      token,
+      body: { status, rejection_reason },
+    }),
+  vendorCommissions: (token) =>
+    apiRequest("/vendors/moderation/commissions", { token }),
+  commissionRates: () => apiRequest("/vendors/commission-rates"),
+  updateCommissionRates: (token, data) =>
+    apiRequest("/vendors/moderation/commission-rates", {
+      method: "PATCH",
+      token,
+      body: data,
+    }),
+  settleVendorCommission: (token, bookingId) =>
+    apiRequest(`/vendors/moderation/bookings/${bookingId}/commission`, {
+      method: "PATCH",
+      token,
+      body: { status: "settled" },
+    }),
   cart: (token) => apiRequest("/cart", { token }),
   addCartItem: (token, data) =>
     apiRequest("/cart/items", { method: "POST", token, body: data }),

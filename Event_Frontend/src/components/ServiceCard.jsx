@@ -50,6 +50,7 @@ function ServiceCard({ service }) {
         <Link to={`/service/${service.id}`}>
           <h3>{service.name}</h3>
         </Link>
+        {service.vendorName && <p className="card-vendor-name">Provided by {service.vendorName}</p>}
         {service.rating > 0 && <p className="rating">★ {service.rating} <span>({service.reviews})</span></p>}
         <div className="card-bottom">
           <p className="price">

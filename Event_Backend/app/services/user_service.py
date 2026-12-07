@@ -20,6 +20,10 @@ class UserDeletionConflictError(Exception):
     pass
 
 
+class UserRoleChangeError(Exception):
+    pass
+
+
 def create_user(db: Session, user_data: UserCreate) -> User:
     if user_repository.get_by_email(db, str(user_data.email)) is not None:
         raise UserAlreadyExistsError
@@ -83,4 +87,12 @@ def delete_user(db: Session, user_id: int) -> None:
 
 def update_user_role(db: Session, user_id: int, role: UserRole) -> User:
     user = get_user(db, user_id)
+    if role == UserRole.VENDOR and user.vendor_profile is None:
+        raise UserRoleChangeError(
+            "Vendor accounts must be created through vendor registration"
+        )
+    if user.role == UserRole.VENDOR and role != UserRole.VENDOR:
+        raise UserRoleChangeError(
+            "Vendor account roles cannot be changed from the user manager"
+        )
     return user_repository.update_role(db, user, role)

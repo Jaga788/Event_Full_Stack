@@ -35,23 +35,27 @@ def create_tables() -> None:
     from app.models.category import Category
     from app.models.booking import Booking
     from app.models.cart_item import CartItem
+    from app.models.commission_settings import CommissionSettings
     from app.models.event import Event
     from app.models.favorite import Favorite
     from app.models.message import EventMessage
     from app.models.package import Package, package_event_categories
     from app.models.service_listing import ServiceListing, service_event_categories
     from app.models.user import User
+    from app.models.vendor_profile import VendorProfile
 
     Base.metadata.create_all(
         bind=engine,
         tables=[
             User.__table__,
+            VendorProfile.__table__,
             Category.__table__,
             Event.__table__,
             EventMessage.__table__,
             CartItem.__table__,
             Favorite.__table__,
             Booking.__table__,
+            CommissionSettings.__table__,
             ServiceListing.__table__,
             service_event_categories,
             Package.__table__,

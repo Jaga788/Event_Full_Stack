@@ -1,3 +1,5 @@
+from decimal import Decimal, ROUND_HALF_UP
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,6 +14,7 @@ from app.models.package import Package
 from app.models.service_listing import ServiceListing
 from app.models.user import User
 from app.repositories import commerce_repository
+from app.services.commission_service import get_commission_settings
 from app.schemas.commerce import (
     BookingCheckout,
     BookingStatusUpdate,
@@ -65,6 +68,14 @@ def _get_catalog_item(
         )
 
     if item is None or not item.is_active:
+        raise CatalogItemNotFoundError
+    if isinstance(item, ServiceListing) and item.vendor_id is not None and (
+        item.vendor is None
+        or not item.vendor.is_active
+        or item.vendor.vendor_profile is None
+        or item.vendor.vendor_profile.status != "approved"
+        or item.vendor_status != "approved"
+    ):
         raise CatalogItemNotFoundError
     return item
 
@@ -213,6 +224,7 @@ def checkout_cart(
     if not cart_items:
         raise CommerceConflictError("Your cart is empty")
 
+    commission_settings = get_commission_settings(db)
     bookings: list[Booking] = []
     for cart_item in cart_items:
         product = _get_catalog_item(
@@ -221,10 +233,33 @@ def checkout_cart(
             service_listing_id=cart_item.service_listing_id,
         )
         _validate_quantity(product.price_unit, cart_item.quantity)
+        total_price = product.price * cart_item.quantity
+        is_vendor_service = (
+            isinstance(product, ServiceListing) and product.vendor_id is not None
+        )
+        commission_rate = (
+            commission_settings.vendor_rate
+            if is_vendor_service
+            else Decimal("0")
+        )
+        commission_amount = (
+            (total_price * commission_rate / Decimal("100")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+            if is_vendor_service
+            else Decimal("0.00")
+        )
+        customer_commission_rate = commission_settings.customer_rate
+        customer_commission_amount = (
+            (total_price * customer_commission_rate / Decimal("100")).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+        )
         bookings.append(
             Booking(
                 customer_id=customer.id,
                 organizer_id=None,
+                vendor_id=product.vendor_id if is_vendor_service else None,
                 event_id=event.id,
                 item_type=(
                     CatalogItemType.PACKAGE
@@ -237,7 +272,13 @@ def checkout_cart(
                 price_unit=product.price_unit,
                 quantity=cart_item.quantity,
                 unit_price=product.price,
-                total_price=product.price * cart_item.quantity,
+                total_price=total_price,
+                vendor_status="pending" if is_vendor_service else "not_applicable",
+                commission_rate=commission_rate,
+                commission_amount=commission_amount,
+                commission_status="pending",
+                customer_commission_rate=customer_commission_rate,
+                customer_commission_amount=customer_commission_amount,
                 status=(
                     BookingStatus.CONFIRMED
                     if event.status == EventStatus.CONFIRMED
@@ -269,8 +310,14 @@ def list_bookings(db: Session, current_user: User) -> list[Booking]:
     organizer_id = (
         current_user.id if current_user.role == UserRole.ORGANIZER else None
     )
+    vendor_id = (
+        current_user.id if current_user.role == UserRole.VENDOR else None
+    )
     return commerce_repository.list_bookings(
-        db, customer_id=customer_id, organizer_id=organizer_id
+        db,
+        customer_id=customer_id,
+        organizer_id=organizer_id,
+        vendor_id=vendor_id,
     )
 
 
@@ -296,6 +343,11 @@ def get_booking_for_user(
             raise CommercePermissionError(
                 "You can view only bookings assigned to you or your event"
             )
+    if (
+        current_user.role == UserRole.VENDOR
+        and booking.vendor_id != current_user.id
+    ):
+        raise CommercePermissionError("You can view only your vendor bookings")
     return booking
 
 
@@ -305,6 +357,10 @@ def update_booking_status(
     current_user: User,
     status_data: BookingStatusUpdate,
 ) -> Booking:
+    if current_user.role == UserRole.VENDOR:
+        raise CommercePermissionError(
+            "Vendors must use the vendor booking status workflow"
+        )
     booking = get_booking_for_user(db, booking_id, current_user)
     if current_user.role == UserRole.CUSTOMER:
         if status_data.status != BookingStatus.CANCELLED:

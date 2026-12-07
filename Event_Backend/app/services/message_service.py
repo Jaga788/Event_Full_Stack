@@ -51,6 +51,22 @@ def _organizer_is_assigned(
     )
 
 
+def _vendor_is_assigned(db: Session, event: Event, vendor_id: int) -> bool:
+    return (
+        db.scalar(
+            select(Booking.id)
+            .where(
+                Booking.event_id == event.id,
+                Booking.vendor_id == vendor_id,
+                Booking.vendor_status != "declined",
+                Booking.vendor_status != "cancelled",
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
 def _ensure_can_access_event(db: Session, user: User, event: Event) -> None:
     if user.role == UserRole.ADMIN:
         return
@@ -60,7 +76,27 @@ def _ensure_can_access_event(db: Session, user: User, event: Event) -> None:
         return
     if user.role == UserRole.CUSTOMER and user.id == event.customer_id:
         return
+    if (
+        user.role == UserRole.VENDOR
+        and user.vendor_profile is not None
+        and user.vendor_profile.status == "approved"
+        and _vendor_is_assigned(db, event, user.id)
+    ):
+        return
     raise MessagePermissionError
+
+
+def _get_active_vendor(db: Session, vendor_id: int) -> User:
+    vendor = db.get(User, vendor_id)
+    if (
+        vendor is None
+        or not vendor.is_active
+        or vendor.role != UserRole.VENDOR
+        or vendor.vendor_profile is None
+        or vendor.vendor_profile.status != "approved"
+    ):
+        raise MessageRecipientError("The recipient must be an active vendor")
+    return vendor
 
 
 def _get_active_organizer(db: Session, organizer_id: int) -> User:
@@ -121,14 +157,31 @@ def create_event_message(
     if current_user.role == UserRole.CUSTOMER:
         recipient_id = message_data.recipient_id or event.organizer_id
         if recipient_id is None:
-            raise MessageRecipientError(
-                "Choose an assigned organizer to message"
+            recipient_id = db.scalar(
+                select(Booking.vendor_id)
+                .where(
+                    Booking.event_id == event.id,
+                    Booking.vendor_id.is_not(None),
+                    Booking.vendor_status != "declined",
+                )
+                .order_by(Booking.id)
+                .limit(1)
             )
-        _get_active_organizer(db, recipient_id)
-        if not _organizer_is_assigned(db, event, recipient_id):
-            raise MessageRecipientError(
-                "You can message only an organizer assigned to this event or booking"
-            )
+        if recipient_id is None:
+            raise MessageRecipientError("Choose an assigned organizer or vendor")
+        recipient = db.get(User, recipient_id)
+        if recipient is not None and recipient.role == UserRole.VENDOR:
+            _get_active_vendor(db, recipient_id)
+            if not _vendor_is_assigned(db, event, recipient_id):
+                raise MessageRecipientError(
+                    "You can message only a vendor with a booking for this event"
+                )
+        else:
+            _get_active_organizer(db, recipient_id)
+            if not _organizer_is_assigned(db, event, recipient_id):
+                raise MessageRecipientError(
+                    "You can message only an organizer assigned to this event or booking"
+                )
     elif current_user.role == UserRole.ORGANIZER:
         recipient_id = event.customer_id
         _get_active_customer(db, recipient_id)
@@ -139,14 +192,29 @@ def create_event_message(
             raise MessagePermissionError(
                 "Organizers may message only the event's customer"
             )
+    elif current_user.role == UserRole.VENDOR:
+        recipient_id = event.customer_id
+        _get_active_customer(db, recipient_id)
+        if (
+            message_data.recipient_id is not None
+            and message_data.recipient_id != recipient_id
+        ):
+            raise MessagePermissionError("Vendors may message only the event customer")
     elif current_user.role == UserRole.ADMIN:
         recipient_id = message_data.recipient_id
         if recipient_id is None:
             raise MessageRecipientError(
                 "Admins must specify a message recipient"
             )
+        recipient = db.get(User, recipient_id)
         if recipient_id == event.customer_id:
             _get_active_customer(db, recipient_id)
+        elif recipient is not None and recipient.role == UserRole.VENDOR:
+            _get_active_vendor(db, recipient_id)
+            if not _vendor_is_assigned(db, event, recipient_id):
+                raise MessageRecipientError(
+                    "The vendor must have a service booking for this event"
+                )
         else:
             _get_active_organizer(db, recipient_id)
             if not _organizer_is_assigned(db, event, recipient_id):

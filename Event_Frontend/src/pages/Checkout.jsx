@@ -18,6 +18,8 @@ function Checkout() {
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [commissionRates, setCommissionRates] = useState(null);
+  const [commissionError, setCommissionError] = useState("");
 
   useEffect(() => {
     if (!form.eventType && categories.length) {
@@ -26,12 +28,28 @@ function Checkout() {
     }
   }, [categories, cart, form.eventType]);
 
+  useEffect(() => {
+    api.commissionRates()
+      .then(setCommissionRates)
+      .catch((requestError) => setCommissionError(requestError.message));
+  }, []);
+
   if (cart.length === 0) return <Navigate to="/cart" replace />;
+  const customerFee = commissionRates
+    ? cart.reduce((sum, item) => {
+      const lineTotal = item.price * item.quantity;
+      return sum + Math.round(lineTotal * Number(commissionRates.customer_rate) + Number.EPSILON) / 100;
+    }, 0)
+    : 0;
+  const bookingEstimate = totals.subtotal + customerFee;
   const update = (event) => setForm({ ...form, [event.target.name]: event.target.value });
 
   const submit = async (event) => {
     event.preventDefault();
     setError("");
+    if (!commissionRates) {
+      return setError(commissionError || "Commission rates are still loading. Please try again.");
+    }
     if (!/^[6-9]\d{9}$/.test(form.phone)) return setError("Enter a valid 10-digit Indian mobile number.");
     if (!form.eventDate || form.eventDate < tomorrowISO()) return setError("Choose an event date from tomorrow onwards.");
     if (Number(form.guests) < 1) return setError("Enter the approximate number of guests.");
@@ -75,7 +93,7 @@ function Checkout() {
     <div className="page">
       <h1 className="page-title">Plan your booking</h1>
       <p className="section-sub left">Your event will be created first, then each cart item will be sent as a booking request.</p>
-      {(catalogError || error) && <p className="error" role="alert">{error || catalogError}</p>}
+      {(catalogError || error || commissionError) && <p className="error" role="alert">{error || commissionError || catalogError}</p>}
       <div className="cart-layout">
         <form className="checkout-form" onSubmit={submit}>
           <h3>Event details</h3>
@@ -104,9 +122,9 @@ function Checkout() {
               <textarea name="notes" rows="3" value={form.notes} onChange={update} />
             </label>
           </div>
-          <p className="hint">Signed in as {user.full_name} ({user.email}). Payment is handled separately; the backend records booking requests and status.</p>
-          <button className="btn full" type="submit" disabled={busy || catalogLoading || categories.length === 0}>
-            {busy ? "Submitting…" : `Submit booking request · ${formatINR(totals.total)}`}
+          <p className="hint">Signed in as {user.full_name} ({user.email}). The customer fee is included in the estimate, but no payment is collected here.</p>
+          <button className="btn full" type="submit" disabled={busy || !commissionRates || catalogLoading || categories.length === 0}>
+            {busy ? "Submitting…" : `Submit booking request · ${formatINR(bookingEstimate)}`}
           </button>
         </form>
 
@@ -120,6 +138,9 @@ function Checkout() {
           ))}
           <hr />
           <div className="row total"><span>Subtotal</span><span>{formatINR(totals.subtotal)}</span></div>
+          <div className="row"><span>Customer fee ({commissionRates?.customer_rate ?? "…"}%)</span><span>{formatINR(customerFee)}</span></div>
+          <div className="row total"><span>Estimated total</span><span>{formatINR(bookingEstimate)}</span></div>
+          <p className="hint">Estimate only; payment is handled separately.</p>
           <Link to="/cart" className="continue">← Edit cart</Link>
         </aside>
       </div>

@@ -85,8 +85,12 @@ function Orders() {
         <div className="customer-event-grid">
           {events.map((event) => {
             const eventBookings = bookingsByEvent.get(event.id) || [];
-            const total = eventBookings.reduce(
+            const subtotal = eventBookings.reduce(
               (sum, booking) => sum + Number(booking.total_price),
+              0,
+            );
+            const customerFees = eventBookings.reduce(
+              (sum, booking) => sum + Number(booking.customer_commission_amount),
               0,
             );
             return (
@@ -115,7 +119,7 @@ function Orders() {
                 </div>
                 <div className="customer-event-card-bottom">
                   <span>
-                    Bookings total <strong>{formatINR(total)}</strong>
+                    Booking estimate <strong>{formatINR(subtotal + customerFees)}</strong>
                   </span>
                   <button
                     className="btn btn-small"
@@ -198,12 +202,28 @@ function Orders() {
                   </div>
                   <p>
                     {booking.quantity} × {formatINR(booking.unit_price)}
-                    {" · Total: "}{formatINR(booking.total_price)}
+                    {" · Subtotal: "}{formatINR(booking.total_price)}
+                    {" · Customer fee: "}{formatINR(booking.customer_commission_amount)}
+                    {" · Estimate: "}{formatINR(Number(booking.total_price) + Number(booking.customer_commission_amount))}
                   </p>
+                  <p className="muted">Customer fee ({booking.customer_commission_rate}%) is recorded with the request; payment is handled separately.</p>
                   <p>
                     <strong>Service organizer:</strong>{" "}
                     {booking.organizer_name || "Not assigned yet"}
                   </p>
+                  {booking.vendor_name && (
+                    <div className="customer-vendor-contact">
+                      <p><strong>Service vendor:</strong> {booking.vendor_name}</p>
+                      <span className={`customer-status customer-status-${booking.vendor_status}`}>
+                        Vendor {booking.vendor_status}
+                      </span>
+                      {booking.vendor_phone && (
+                        <a className="btn btn-small btn-outline" href={`tel:${booking.vendor_phone}`}>
+                          Call vendor
+                        </a>
+                      )}
+                    </div>
+                  )}
                   {booking.status === "requested" && user?.role === "customer" && (
                     <button
                       className="btn btn-small btn-outline"
@@ -222,6 +242,13 @@ function Orders() {
             {user?.role === "customer" && (
               <EventConversation event={selectedEvent} bookings={selectedBookings} />
             )}
+            <button
+              className="btn btn-small customer-event-modal-close-action"
+              type="button"
+              onClick={() => setSelectedEvent(null)}
+            >
+              Close details
+            </button>
           </section>
         </div>
       )}

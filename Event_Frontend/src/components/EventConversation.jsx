@@ -14,6 +14,9 @@ function EventConversation({ event, bookings = [], id }) {
     if (user.role === "organizer") {
       return [{ id: event.customer_id, label: event.customer_name }];
     }
+    if (user.role === "vendor") {
+      return [{ id: event.customer_id, label: event.customer_name }];
+    }
     if (user.role === "customer") {
       const assignedOrganizers = [
         ...(event.organizer_id
@@ -24,6 +27,12 @@ function EventConversation({ event, bookings = [], id }) {
           .map((booking) => ({
             id: booking.organizer_id,
             name: booking.organizer_name,
+          })),
+        ...bookings
+          .filter((booking) => booking.vendor_id && booking.vendor_name)
+          .map((booking) => ({
+            id: booking.vendor_id,
+            name: booking.vendor_name,
           })),
       ];
       return [...new Map(
@@ -136,7 +145,7 @@ function EventConversation({ event, bookings = [], id }) {
           </button>
         </form>
       ) : (
-        <p className="muted">Messaging will be available after an organizer is assigned.</p>
+        <p className="muted">Messaging will be available after an organizer or vendor is assigned.</p>
       )}
       {error && <p className="error" role="alert">{error}</p>}
     </section>

@@ -58,6 +58,18 @@ export function AuthProvider({ children }) {
     return login(email, password);
   };
 
+  const vendorSignup = async (data) => {
+    await api.registerVendor({
+      ...data,
+      full_name: data.full_name.trim(),
+      email: data.email.trim().toLowerCase(),
+      business_name: data.business_name.trim(),
+      phone: data.phone.trim(),
+      description: data.description.trim() || null,
+    });
+    return login(data.email, data.password);
+  };
+
   const logout = () => {
     setUser(null);
     setToken(null);
@@ -66,7 +78,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, error, signup, login, logout }}>
+    <AuthContext.Provider value={{ user, token, loading, error, signup, vendorSignup, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

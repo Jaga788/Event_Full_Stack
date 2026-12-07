@@ -67,6 +67,7 @@ function Header() {
               ) : (
                 <>
                   {user.role === "organizer" && <NavLink to="/organizer" className="action-link">Organizer dashboard</NavLink>}
+                  {user.role === "vendor" && <NavLink to="/vendor" className="action-link">Vendor dashboard</NavLink>}
                   {user.role === "customer" && (
                     <>
                       <NavLink to="/ai-planner" className="action-link">AI Event Planner</NavLink>

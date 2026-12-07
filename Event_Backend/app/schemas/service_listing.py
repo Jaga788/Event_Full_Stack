@@ -47,6 +47,10 @@ class ServiceListingRead(BaseModel):
     category_id: int
     event_category_ids: list[int]
     organizer_id: int | None
+    vendor_id: int | None
+    vendor_name: str | None
+    vendor_status: str
+    vendor_review_note: str | None
     price: Decimal
     price_unit: PriceUnit
     dietary_type: DietaryType | None
