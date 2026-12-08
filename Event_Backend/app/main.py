@@ -39,9 +39,43 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     yield
 
 
-app = FastAPI(title="Event Management API", lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
+fastapi_app = FastAPI(title="Event Management API", lifespan=lifespan)
+fastapi_app.include_router(auth_router)
+fastapi_app.include_router(ai_planner_router)
+fastapi_app.include_router(cart_router)
+fastapi_app.include_router(favorites_router)
+fastapi_app.include_router(bookings_router)
+fastapi_app.include_router(users_router)
+fastapi_app.include_router(vendors_router)
+fastapi_app.include_router(categories_router)
+fastapi_app.include_router(events_router)
+fastapi_app.include_router(messages_router)
+fastapi_app.include_router(packages_router)
+fastapi_app.include_router(services_router)
+fastapi_app.include_router(uploads_router)
+fastapi_app.mount(
+    "/uploads",
+    StaticFiles(directory=str(settings.UPLOAD_DIR), check_dir=False),
+    name="uploads",
+)
+
+
+@fastapi_app.get("/")
+def home():
+    return {"message": "Event Management Backend is running"}
+
+
+@fastapi_app.get("/health/db")
+def check_database(db: Session = Depends(get_db)):
+    result = db.execute(text("SELECT 1"))
+    return {
+        "message": "Supabase database connected successfully",
+        "result": result.scalar()
+    }
+
+
+app = CORSMiddleware(
+    app=fastapi_app,
     allow_origins=[
         "https://event-full-stack-sigma.vercel.app",
         "http://localhost:5173",
@@ -58,33 +92,3 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.include_router(auth_router)
-app.include_router(ai_planner_router)
-app.include_router(cart_router)
-app.include_router(favorites_router)
-app.include_router(bookings_router)
-app.include_router(users_router)
-app.include_router(vendors_router)
-app.include_router(categories_router)
-app.include_router(events_router)
-app.include_router(messages_router)
-app.include_router(packages_router)
-app.include_router(services_router)
-app.include_router(uploads_router)
-app.mount(
-    "/uploads",
-    StaticFiles(directory=str(settings.UPLOAD_DIR), check_dir=False),
-    name="uploads",
-)
-
-@app.get("/")
-def home():
-    return {"message": "Event Management Backend is running"}
-
-@app.get("/health/db")
-def check_database(db: Session = Depends(get_db)):
-    result = db.execute(text("SELECT 1"))
-    return {
-        "message": "Supabase database connected successfully",
-        "result": result.scalar()
-    }

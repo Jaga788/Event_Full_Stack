@@ -11,8 +11,9 @@ from sqlalchemy.pool import StaticPool
 import app.database as database
 from app.core.config import settings
 from app.core.roles import UserRole
-from app.main import app
+from app.main import app, fastapi_app
 from app.models.user import User
+from app.services import commerce_service
 
 
 @pytest.fixture
@@ -40,7 +41,7 @@ def client(
     monkeypatch.setattr(settings, "UPLOAD_DIR", upload_dir)
     static_files = next(
         route.app
-        for route in app.routes
+        for route in fastapi_app.routes
         if getattr(route, "name", None) == "uploads"
     )
     monkeypatch.setattr(static_files, "directory", str(upload_dir))
@@ -117,6 +118,28 @@ def test_cors_allows_deployed_frontend_preflight(
     )
 
     assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == origin
+
+
+def test_unhandled_booking_error_includes_cors_header(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    register_user(client, "booking-error@example.com")
+    token = login(client, "booking-error@example.com").json()["access_token"]
+
+    def fail_list_bookings(*_args, **_kwargs):
+        raise RuntimeError("Simulated bookings failure")
+
+    monkeypatch.setattr(commerce_service, "list_bookings", fail_list_bookings)
+    origin = "https://event-full-stack-sigma.vercel.app"
+    with TestClient(app, raise_server_exceptions=False) as error_client:
+        response = error_client.get(
+            "/bookings",
+            headers={**auth_header(token), "Origin": origin},
+        )
+
+    assert response.status_code == 500
     assert response.headers["access-control-allow-origin"] == origin
 
 
@@ -213,7 +236,7 @@ def test_admins_and_vendors_can_upload_supported_images(
     monkeypatch.setattr(settings, "UPLOAD_DIR", tmp_path)
     static_files = next(
         route.app
-        for route in app.routes
+        for route in fastapi_app.routes
         if getattr(route, "name", None) == "uploads"
     )
     monkeypatch.setattr(static_files, "directory", str(tmp_path))
