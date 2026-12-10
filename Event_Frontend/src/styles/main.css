@@ -201,7 +201,7 @@ blockquote footer { color: var(--muted); font-size: 0.85rem; }
 .rating span { color: var(--muted); font-weight: 400; }
 .card-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; padding-top: 6px; }
 .price { font-weight: 700; color: var(--purple-dark); font-size: 1.1rem; margin: 0; }
-.price small { font-weight: 400; color: var(--muted); font-size: 0.75rem; }
+.price small { display: block; margin-top: 2px; font-weight: 400; color: var(--muted); font-size: 0.75rem; }
 .min-note { font-size: 0.72rem; color: var(--muted); margin: 6px 0 0; }
 
 .sub-buttons, .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
