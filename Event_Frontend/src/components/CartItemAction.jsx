@@ -50,7 +50,7 @@ function CartItemAction({ product, buttonClassName, onRequireCustomer }) {
           </button>
         </div>
       ) : (
-        <button type="button" className={buttonClassName} onClick={addItem} disabled={busy}>
+        <button type="button" className={`${buttonClassName} cart-add-button`} onClick={addItem} disabled={busy}>
           Add to Cart
         </button>
       )}

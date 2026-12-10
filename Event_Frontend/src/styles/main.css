@@ -373,6 +373,22 @@ h1, h2, .brand-text, .section-title {
 .btn-outline:hover { background: var(--purple); color: #fff; }
 .btn-light { color: var(--purple-dark); }
 .btn-ghost { border-color: var(--line); }
+.cart-add-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 0 112px;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  min-width: 112px;
+  height: 64px;
+  padding: 8px;
+  line-height: 1.25;
+  white-space: normal;
+}
+.details-actions .btn-ghost { background: #fff; color: var(--ink); }
+.details-actions .btn-ghost:hover { background: #f4f7f5; color: var(--ink); }
+.details-actions .btn-ghost.on { color: var(--pink); border-color: var(--pink); }
 .link-btn { color: var(--purple); }
 
 .site-header { background: rgba(255, 255, 255, 0.96); border-bottom-color: var(--line); }
