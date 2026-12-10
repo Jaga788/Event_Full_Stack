@@ -376,14 +376,15 @@ h1, h2, .brand-text, .section-title {
 .cart-add-button {
   box-sizing: border-box;
   display: inline-flex;
-  flex: 0 0 112px;
+  flex: 0 0 96px;
   align-items: center;
   justify-content: center;
-  width: 112px;
-  min-width: 112px;
-  height: 64px;
-  padding: 8px;
-  line-height: 1.25;
+  width: 96px;
+  min-width: 96px;
+  height: 48px;
+  padding: 4px;
+  font-size: 0.8rem;
+  line-height: 1.15;
   white-space: normal;
 }
 .details-actions .btn-ghost { background: #fff; color: var(--ink); }
